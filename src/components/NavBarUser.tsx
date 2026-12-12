@@ -69,7 +69,7 @@ const NavBarUser = () => {
             </div>
           </Link>
 
-          <div className="hidden items-center gap-1 lg:flex">
+          <div className="hidden items-center gap-1 xl:flex">
             <Link to={homePath} className={navLinkClass(homePath)}>
               {homeLabel}
             </Link>
@@ -84,6 +84,9 @@ const NavBarUser = () => {
             </Link>
             <Link to="/mesvotes" className={navLinkClass("/mesvotes")}>
               Mes votes
+            </Link>
+            <Link to="/createsign" className={navLinkClass("/createsign")}>
+              Créer un signalement
             </Link>
 
             <div className="mx-3 h-7 w-px bg-slate-200" />
@@ -141,7 +144,7 @@ const NavBarUser = () => {
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
-            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-slate-700 transition-colors hover:border-green-300 hover:text-[#116534] lg:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-slate-700 transition-colors hover:border-green-300 hover:text-[#116534] xl:hidden"
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Fermer le menu" : "Ouvrir le menu"}
           >
@@ -150,7 +153,7 @@ const NavBarUser = () => {
         </nav>
 
         {menuOpen && (
-          <div className="border-t border-slate-100 pb-4 lg:hidden">
+          <div className="border-t border-slate-100 pb-4 xl:hidden">
             <div className="mx-auto flex max-w-[1440px] flex-col gap-1 py-3">
               <Link to={homePath} className="rounded-xl px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-green-50 hover:text-[#116534]">
                 {homeLabel}
@@ -191,6 +194,17 @@ const NavBarUser = () => {
               >
                 <KeyRound size={16} />
                 Modifier le mot de passe
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearUser();
+                  setMenuOpen(false);
+                  navigate("/Login");
+                }}
+                className="mx-4 mt-1 rounded-xl px-4 py-3 text-left text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
+              >
+                Fermer la session
               </button>
             </div>
           </div>

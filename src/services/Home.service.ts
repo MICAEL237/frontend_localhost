@@ -1,5 +1,7 @@
+import GeneralApi from "./refresh.token";
+
 export const SignApi = async () => {
-  const response = await fetch("https://allo-marie.onrender.com/api/v1/sign", {
+  const response = await GeneralApi("sign", {
     method: "GET",
     headers: {
       "Content-Type": "application/json",

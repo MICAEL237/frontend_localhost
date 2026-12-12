@@ -1,8 +1,9 @@
 import type { RegisterType } from "../schemas/register.schema"
+import GeneralApi from "../../../services/refresh.token";
 
 const RegisterApi = async (data: RegisterType): Promise<RegisterType> => {
 
-    const res = await fetch('https://allo-marie.onrender.com/api/v1/auth', {
+    const res = await GeneralApi("auth", {
         method: "POST",
         body: JSON.stringify(data),
         credentials: "include",

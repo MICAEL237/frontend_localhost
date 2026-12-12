@@ -1,10 +1,11 @@
 import type { LoginType } from "../schemas/login.schema";
+import GeneralApi from "../../../services/refresh.token";
 
 const LoginApi = async (
   data: LoginType,
 ): Promise<{ success: boolean; message?: string }> => {
   try {
-    const response = await fetch("https://allo-marie.onrender.com/api/v1/auth/login", {
+    const response = await GeneralApi("auth/login", {
       method: "POST",
       body: JSON.stringify(data),
       credentials: "include",

@@ -1,6 +1,8 @@
 
+import GeneralApi from "../../../services/refresh.token";
+
 const ApiCreateSign = async (data: FormData): Promise<Response> => {
-  const response = await fetch("https://allo-marie.onrender.com/api/v1/sign", {
+  const response = await GeneralApi("sign", {
     method: "POST",
     credentials: "include",
     body: data,

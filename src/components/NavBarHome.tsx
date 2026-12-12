@@ -68,7 +68,7 @@ const NavBarHome = () => {
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-1 md:flex">
+          <nav className="hidden items-center gap-1 xl:flex">
             <Link
               to="/"
               className="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#116534] transition hover:bg-green-50"
@@ -95,7 +95,7 @@ const NavBarHome = () => {
             </Link>
           </nav>
 
-          <div className="hidden items-center gap-2 md:flex">
+          <div className="hidden items-center gap-2 xl:flex">
             <Link
               to="/Login"
               className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-[#116534]"
@@ -115,14 +115,14 @@ const NavBarHome = () => {
             aria-label={menuOpen ? "Fermer le menu" : "Ouvrir le menu"}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 transition hover:border-green-200 hover:bg-green-50 hover:text-[#116534] md:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 transition hover:border-green-200 hover:bg-green-50 hover:text-[#116534] xl:hidden"
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
 
         {menuOpen && (
-          <nav className="border-t border-slate-100 bg-white px-4 py-4 shadow-lg md:hidden">
+          <nav className="border-t border-slate-100 bg-white px-4 py-4 shadow-lg xl:hidden">
             <div className="mx-auto flex max-w-[1600px] flex-col gap-1">
               <Link
                 to="/"
