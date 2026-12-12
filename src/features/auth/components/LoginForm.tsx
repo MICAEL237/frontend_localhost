@@ -6,28 +6,51 @@ import { useNavigate } from "react-router";
 import Input from "../../../components/Input";
 import Button from "../../../components/Button";
 import shieldCheck from "../../../../public/shield-check-svgrepo-com.svg";
+import { useState } from "react";
+import { AlertCircle, X } from "lucide-react";
+import CurrentUser from "../services/me.service";
+import { userStore } from "../../../stores/user.store";
+import { roleHomePath } from "../services/role.home";
 
 const LoginForm = () => {
   const navigate = useNavigate();
+  const setUser = userStore((state) => state.setUser);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const { register, formState, handleSubmit } = useForm<LoginType>({
     resolver: zodResolver(LoginSchema),
   });
 
   const Onsubmit = async (data: LoginType) => {
-    const Apiresponse = await LoginApi(data);
-    console.log(Apiresponse);
+    try {
+      setErrorMessage("");
+      setIsLoading(true);
+      const response = await LoginApi(data);
 
-    if (Apiresponse) {
-      navigate("/DasboardUser");
-    } else {
-      return (
-        <div className="toast toast-top toast-center">
-          <div className="alert alert-warning">
-            <span>Identifiants Invalident</span>
-          </div>
-        </div>
+      if (response.success) {
+        const userResponse = await CurrentUser();
+        if (!userResponse.ok) {
+          throw new Error("Impossible de récupérer votre profil après connexion.");
+        }
+
+        const { user } = await userResponse.json();
+        if (user) {
+          setUser(user);
+        }
+        navigate(roleHomePath(user?.role), { replace: true });
+        return;
+      }
+
+      setErrorMessage(response.message || "Connexion impossible.");
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Une erreur inattendue est survenue.",
       );
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -176,6 +199,24 @@ const LoginForm = () => {
           </div>
 
           {/* CHAMPS */}
+          {errorMessage && (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-xl border border-red-300/25 bg-red-400/10 px-4 py-3 text-red-100 animate-[pulse_0.5s_ease-out]"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-300" />
+              <p className="flex-1 text-xs leading-5">{errorMessage}</p>
+              <button
+                type="button"
+                onClick={() => setErrorMessage("")}
+                className="rounded-md p-1 text-red-200 transition-colors hover:bg-white/10 hover:text-white"
+                aria-label="Fermer le message d'erreur"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-col gap-6 w-full">
 
             <div className="w-full relative">
@@ -202,7 +243,11 @@ const LoginForm = () => {
 
           {/* BOUTON */}
           <div className="w-full relative transition-transform duration-300 hover:-translate-y-1">
-            <Button type="submit" label="Se connecter" />
+            <Button
+              type="submit"
+              label="Se connecter"
+              isLoading={isLoading}
+            />
           </div>
 
           {/* SÉCURITÉ */}

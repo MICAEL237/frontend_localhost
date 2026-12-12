@@ -1,14 +1,34 @@
 import { useEffect, useState } from "react";
+import { CheckCircle2, XCircle } from "lucide-react";
 import type { userType } from "../schemas/user.schema";
 import UserApi from "../services/admin.users";
 // import Input from "../../../components/Input";
 // import Button from "../../../components/Button";
 import UpdateRole from "../services/update.role";
+import PaginationControls from "../../../components/PaginationControls";
+import {
+  DEFAULT_PAGE_SIZE,
+  INITIAL_PAGINATION,
+  readPaginationMetadata,
+  type PaginationMetadata,
+} from "../../../services/pagination";
+
+type OperationFeedback = {
+  id: number;
+  type: "success" | "error";
+  message: string;
+};
 
 const UserApiComponent = () => {
   const [user, setuser] = useState<userType[] | undefined>();
-  // const [email, setemail] = useState<string | undefined>();
-  const [roles, setrole] = useState<string>();
+  const [roles, setRoles] = useState<Record<string, string>>({});
+  const [pendingEmail, setPendingEmail] = useState<string>();
+  const [feedback, setFeedback] = useState<OperationFeedback | null>(null);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] =
+    useState<PaginationMetadata>(INITIAL_PAGINATION);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   const role = ["citoyen", "agent_municipale", "admin"];
 
@@ -16,21 +36,37 @@ const UserApiComponent = () => {
 
   useEffect(() => {
     const CallApi = async () => {
-      console.log("debut");
-      const response = await UserApi();
-      console.log(response);
-      const data = await response!.json();
-      const m = data.user;
-      console.log("ici", m);
-      setuser(m);
+      setIsLoading(true);
+      setLoadError("");
+      try {
+        const response = await UserApi(page, DEFAULT_PAGE_SIZE);
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.message || "Impossible de charger les utilisateurs.");
+        }
+        const pageMetadata = readPaginationMetadata(data.pagination?.user);
+        if (!pageMetadata || !Array.isArray(data.user)) {
+          throw new Error("La liste paginée des utilisateurs est invalide.");
+        }
+        setuser(data.user);
+        setPagination(pageMetadata);
+      } catch (error) {
+        setLoadError(
+          error instanceof Error
+            ? error.message
+            : "Impossible de charger les utilisateurs.",
+        );
+      } finally {
+        setIsLoading(false);
+      }
     };
 
-    CallApi();
-  }, []);
+    void CallApi();
+  }, [page]);
 
-  if (!user) {
+  if (isLoading && !user) {
     return (
-      <div className="w-full h-screen flex items-center justify-center bg-[#f0f0f0]">
+      <div className="flex min-h-[calc(100vh-10rem)] w-full items-center justify-center bg-[#f0f0f0]">
         <span className="loading loading-ball accent-accent"></span>
         <span className="loading loading-ball accent-accent"></span>
         <span className="loading loading-ball accent-accent"></span>
@@ -38,39 +74,103 @@ const UserApiComponent = () => {
     );
   }
 
-  const test = (email: string) => {
-    const data = { email: email, role: roles! };
-    console.log("les datas av", data);
+  if (loadError && !user) {
+    return (
+      <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        {loadError}
+      </p>
+    );
+  }
 
-    const updateRole = UpdateRole(data);
-    console.log("les datas", data);
-    return updateRole;
+  if (!user) return null;
+
+  const showFeedback = (type: OperationFeedback["type"], message: string) => {
+    setFeedback((previous) => ({
+      id: (previous?.id ?? 0) + 1,
+      type,
+      message,
+    }));
+  };
+
+  const updateUserRole = async (email: string, currentRole: string) => {
+    const selectedRole = roles[email] ?? currentRole;
+    setPendingEmail(email);
+
+    try {
+      const response = await UpdateRole({ email, role: selectedRole });
+      if (!response.ok) {
+        const result = await response.json().catch(() => undefined);
+        throw new Error(
+          result?.message || "La modification du rôle a échoué.",
+        );
+      }
+
+      setuser((current) =>
+        current?.map((item) =>
+          item.email === email ? { ...item, role: selectedRole } : item,
+        ),
+      );
+      showFeedback("success", `Le rôle de ${email} a été mis à jour.`);
+    } catch (error) {
+      showFeedback(
+        "error",
+        error instanceof Error
+          ? error.message
+          : "Impossible de modifier le rôle. Veuillez réessayer.",
+      );
+    } finally {
+      setPendingEmail(undefined);
+    }
   };
 
   return (
-    <div className="w-screen h-screen flex items-center justify-center flex-col">
-      <div className="overflow-x-auto rounded-xl border border-[#787e8b]/30 shadow-[0_8px_30px_rgba(15,23,42,0.08)]">
-        <table className="w-full min-w-[850px] border-collapse">
+    <div className="flex min-h-[calc(100vh-10rem)] w-full flex-col items-center justify-center py-6">
+      {feedback && (
+        <div
+          key={feedback.id}
+          role={feedback.type === "error" ? "alert" : "status"}
+          aria-live={feedback.type === "error" ? "assertive" : "polite"}
+          className={`mb-4 flex w-full max-w-6xl items-center gap-3 rounded-xl border p-4 text-sm font-semibold animate-[feedbackIn_0.35s_ease-out] ${
+            feedback.type === "success"
+              ? "border-green-200 bg-green-50 text-green-800"
+              : "border-red-200 bg-red-50 text-red-800"
+          }`}
+        >
+          {feedback.type === "success" ? (
+            <CheckCircle2 aria-hidden="true" className="shrink-0 animate-bounce" />
+          ) : (
+            <XCircle aria-hidden="true" className="shrink-0 animate-pulse" />
+          )}
+          {feedback.message}
+        </div>
+      )}
+      {loadError && (
+        <p role="alert" className="mb-4 w-full max-w-6xl rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {loadError}
+        </p>
+      )}
+      <div className="w-full max-w-6xl overflow-x-auto rounded-xl border border-[#787e8b]/30 shadow-[0_8px_30px_rgba(15,23,42,0.08)]">
+        <table className="w-full min-w-[320px] table-fixed border-collapse sm:min-w-[850px] sm:table-auto">
           {/* HEADER */}
           <thead>
             <tr className="bg-[#0f172a]">
-              <th className="px-7 py-6 text-left text-xs font-semibold uppercase tracking-[0.15em] text-white">
+              <th className="hidden px-7 py-6 text-left text-xs font-semibold uppercase tracking-[0.15em] text-white sm:table-cell">
                 Utilisateur
               </th>
 
-              <th className="px-7 py-6 text-left text-xs font-semibold uppercase tracking-[0.15em] text-white">
+              <th className="w-[45%] px-2 py-4 text-left text-[10px] font-semibold uppercase tracking-wide text-white sm:w-auto sm:px-7 sm:py-6 sm:text-xs sm:tracking-[0.15em]">
                 Adresse email
               </th>
 
-              <th className="px-7 py-6 text-left text-xs font-semibold uppercase tracking-[0.15em] text-white">
+              <th className="hidden px-7 py-6 text-left text-xs font-semibold uppercase tracking-[0.15em] text-white sm:table-cell">
                 Téléphone
               </th>
 
-              <th className="px-7 py-6 text-left text-xs font-semibold uppercase tracking-[0.15em] text-white">
+              <th className="w-[30%] px-2 py-4 text-left text-[10px] font-semibold uppercase tracking-wide text-white sm:w-auto sm:px-7 sm:py-6 sm:text-xs sm:tracking-[0.15em]">
                 Rôle actuel
               </th>
 
-              <th className="px-7 py-6 text-center text-xs font-semibold uppercase tracking-[0.15em] text-white">
+              <th className="w-[25%] px-2 py-4 text-center text-[10px] font-semibold uppercase tracking-wide text-white sm:w-auto sm:px-7 sm:py-6 sm:text-xs sm:tracking-[0.15em]">
                 Attribution
               </th>
             </tr>
@@ -92,7 +192,7 @@ const UserApiComponent = () => {
           "
               >
                 {/* UTILISATEUR */}
-                <td className="px-7 py-6">
+                <td className="hidden px-7 py-6 sm:table-cell">
                   <div className="flex items-center gap-3">
                     <div
                       className="
@@ -128,26 +228,32 @@ const UserApiComponent = () => {
                 </td>
 
                 {/* EMAIL */}
-                <td className="px-7 py-6">
-                  <span className="text-sm text-[#787e8b] transition-colors duration-300 group-hover:text-[#0f172a]">
+                <td className="break-all px-2 py-4 sm:px-7 sm:py-6">
+                  <span className="text-xs text-[#787e8b] transition-colors duration-300 group-hover:text-[#0f172a] sm:text-sm">
                     {user.email}
                   </span>
                 </td>
 
                 {/* TELEPHONE */}
-                <td className="px-7 py-6">
+                <td className="hidden px-7 py-6 sm:table-cell">
                   <span className="text-sm font-medium text-[#0f172a]">
                     {user.tel || "Non renseigné"}
                   </span>
                 </td>
 
                 {/* ROLE */}
-                <td className="px-7 py-6">
+                <td className="px-2 py-4 sm:px-7 sm:py-6">
                   <select
-                    onChange={(e) => setrole(e.target.value)}
+                    value={roles[user.email] ?? user.role}
+                    onChange={(e) =>
+                      setRoles((current) => ({
+                        ...current,
+                        [user.email]: e.target.value,
+                      }))
+                    }
                     className="
                 select select-accent
-                w-full max-w-[190px]
+                w-full max-w-[110px] sm:max-w-[190px]
                 rounded-lg
                 border border-[#787e8b]/40
                 text-[#0f172a]
@@ -170,13 +276,14 @@ const UserApiComponent = () => {
                 </td>
 
                 {/* CONFIRMER */}
-                <td className="px-7 py-6 text-center">
+                <td className="px-2 py-4 text-center sm:px-7 sm:py-6">
                   <button
                     type="button"
-                    className="w-full h-12 btn btn-ghost btn-success"
-                    onClick={() => test(user.email)}
+                    disabled={Boolean(pendingEmail)}
+                    className="btn btn-ghost btn-success h-10 w-full px-1 text-[10px] sm:h-12 sm:px-4 sm:text-sm"
+                    onClick={() => updateUserRole(user.email, user.role)}
                   >
-                    confirmer
+                    {pendingEmail === user.email ? "En cours…" : "confirmer"}
                   </button>
                 </td>
               </tr>
@@ -185,7 +292,7 @@ const UserApiComponent = () => {
 
           {/* FOOTER */}
           <tfoot>
-            <tr className="bg-[#116534]">
+            <tr className="hidden bg-[#116534] sm:table-row">
               <td colSpan={5} className="px-7 py-5">
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
@@ -196,7 +303,7 @@ const UserApiComponent = () => {
                 text-white text-sm font-bold
               "
                     >
-                      {user.length}
+                      {pagination.total}
                     </span>
 
                     <span className="text-sm font-medium text-white">
@@ -213,6 +320,12 @@ const UserApiComponent = () => {
           </tfoot>
         </table>
 
+        <PaginationControls
+          pagination={pagination}
+          onPageChange={setPage}
+          loading={isLoading}
+        />
+
         <style>
           {`
       @keyframes fadeSlide {
@@ -225,6 +338,16 @@ const UserApiComponent = () => {
           transform: translateY(0);
         }
       }
+        @keyframes feedbackIn {
+          from {
+            opacity: 0;
+            transform: translateY(-8px) scale(0.98);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+          }
+        }
     `}
         </style>
       </div>

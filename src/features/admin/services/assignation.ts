@@ -2,7 +2,7 @@ import GeneralApi from "../../../services/refresh.token";
 import type { assignerIType } from "../schemas/assigner";
 
 const Assigner = async (data: assignerIType) => {
-  // const ApiRole = await fetch("http://localhost:5500/api/v1/users/updaterole", {
+  // const ApiRole = await fetch("https://allo-marie.onrender.com/api/v1/users/updaterole", {
   //     method: "PATCH",
   //     credentials: "include",
   //     body: JSON.stringify(data),

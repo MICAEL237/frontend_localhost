@@ -1,12 +1,12 @@
 import { Outlet } from "react-router";
 import House from  "../../../../public/eb59cab6-2d75-43b3-8180-20fa112612e8.jpg";
 import shieldCheck from  "../../../../public/shield-check-svgrepo-com.svg";
-// import Footer from "./Footer";
+import Footer from "./Footer";
 
 
 const NavBar = () => {
   return (
-    <div className="flex flex-col relative max-w-screen h-screen">
+    <div className="relative flex min-h-screen w-full flex-col">
       <div className="navbar bg-base-100 shadow-sm sm:px-2 lg:px-16 w-full fixed gap-12 ">
       <div className="flex-1 w-full">
         {/* <a className="btn btn-ghost text-xl"></a> */}
@@ -28,9 +28,10 @@ const NavBar = () => {
 
       
     </div>
-   <div>
+   <main className="w-full flex-1 pt-20">
      <Outlet/>
-   </div>
+   </main>
+   <Footer />
 
     </div>
 

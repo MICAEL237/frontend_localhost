@@ -1,20 +1,37 @@
 import { useForm } from "react-hook-form";
 import {
   type TypeISigna,
-  type TypeOSigna,
   type TypeSigna,
   SchemaSigna,
 } from "../schemas/create.schema";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Position from "../services/take.position";
 import ApiCreateSign from "../services/create.signalement.api";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CommuneType } from "../../communes/types";
 import type { CategrieType } from "../../categorie/types/read.type";
 import ListCommune from "../../communes/services/service.commune";
 import ListCategorie from "../../categorie/services/service.cat";
 import Input from "../../../components/Input";
 import { addMarker, Map } from "../../../providers/leafstreat.map";
+import { Camera, ImagePlus, Video, X } from "lucide-react";
+
+const MAX_MEDIA_SIZE = 50 * 1024 * 1024;
+const ACCEPTED_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+const ACCEPTED_VIDEO_TYPES = new Set([
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+]);
+
+type MediaPreview = {
+  file: File;
+  url: string;
+};
 
 const FormSign = () => {
   type Position = {
@@ -22,17 +39,56 @@ const FormSign = () => {
     longitude: number;
   };
 const [showSuccess, setShowSuccess] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 767px)").matches,
+  );
+  const [photos, setPhotos] = useState<MediaPreview[]>([]);
+  const [video, setVideo] = useState<MediaPreview>();
+  const [mediaError, setMediaError] = useState("");
+  const [submissionError, setSubmissionError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [commune, setCommune] = useState<CommuneType[]>([]);
   const [cat, setCat] = useState<CategrieType[]>([]);
   const [position, setposition] = useState<Position>();
+  const previewUrls = useRef(new Set<string>());
 
   const { register, formState, handleSubmit, setValue } = useForm<
     TypeISigna,
-    TypeSigna,
-    TypeOSigna
+    undefined,
+    TypeSigna
   >({
     resolver: zodResolver(SchemaSigna),
   });
+
+  const createPreview = (file: File): MediaPreview => {
+    const url = URL.createObjectURL(file);
+    previewUrls.current.add(url);
+    return { file, url };
+  };
+
+  const releasePreview = (url: string) => {
+    URL.revokeObjectURL(url);
+    previewUrls.current.delete(url);
+  };
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 767px)");
+    const updateViewport = (event: MediaQueryListEvent) =>
+      setIsMobileViewport(event.matches);
+
+    mediaQuery.addEventListener("change", updateViewport);
+    return () => mediaQuery.removeEventListener("change", updateViewport);
+  }, []);
+
+  useEffect(
+    () => () => {
+      previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+      previewUrls.current.clear();
+    },
+    [],
+  );
 
   useEffect(() => {
     const Coords = async () => {
@@ -98,7 +154,15 @@ const [showSuccess, setShowSuccess] = useState(false);
   }
 
 const Onsubmit = async (data: TypeSigna) => {
+  if (photos.length === 0) {
+    setMediaError("Ajoutez au moins une photo pour illustrer le signalement.");
+    return;
+  }
+
   try {
+    setSubmissionError("");
+    setMediaError("");
+    setIsSubmitting(true);
     const formData = new FormData();
 
     formData.append("description", data.description);
@@ -106,7 +170,12 @@ const Onsubmit = async (data: TypeSigna) => {
     formData.append("commune", data.commune);
     formData.append("lieu", data.lieu);
 
-    formData.append("image", data.image);
+    photos.forEach(({ file }) => {
+      formData.append("image", file, file.name);
+    });
+    if (video) {
+      formData.append("image", video.file, video.file.name);
+    }
 
     if (data.latitude) {
       formData.append("latitude", String(data.latitude));
@@ -117,17 +186,55 @@ const Onsubmit = async (data: TypeSigna) => {
     }
 
     const Api = await ApiCreateSign(formData);
-
-    if (Api) {
       setShowSuccess(true);
-    }
-
-    console.log(formData, showSuccess);
-
-    return Api;
+      return Api;
   } catch (error) {
-    console.log(error);
+    setSubmissionError(
+      error instanceof Error
+        ? error.message
+        : "Une erreur est survenue pendant l’envoi du signalement.",
+    );
+  } finally {
+    setIsSubmitting(false);
   }
+};
+
+const addPhotos = (files: File[]) => {
+  if (files.length === 0) return;
+  if (photos.length + files.length > 2) {
+    setMediaError("Vous pouvez joindre au maximum deux photos.");
+    return;
+  }
+  if (files.some((file) => !ACCEPTED_IMAGE_TYPES.has(file.type))) {
+    setMediaError("Les photos doivent être au format JPEG, PNG ou WebP.");
+    return;
+  }
+  if (files.some((file) => file.size > MAX_MEDIA_SIZE)) {
+    setMediaError("Chaque fichier doit peser au maximum 50 Mo.");
+    return;
+  }
+
+  const newPhotos = files.map(createPreview);
+  setPhotos((current) => [...current, ...newPhotos]);
+  setMediaError("");
+  setShowSuccess(false);
+};
+
+const setVideoFile = (file?: File) => {
+  if (!file) return;
+  if (!ACCEPTED_VIDEO_TYPES.has(file.type)) {
+    setMediaError("La vidéo doit être au format MP4, MOV ou WebM.");
+    return;
+  }
+  if (file.size > MAX_MEDIA_SIZE) {
+    setMediaError("Chaque fichier doit peser au maximum 50 Mo.");
+    return;
+  }
+
+  if (video) releasePreview(video.url);
+  setVideo(createPreview(file));
+  setMediaError("");
+  setShowSuccess(false);
 };
 
   return (
@@ -312,32 +419,176 @@ const Onsubmit = async (data: TypeSigna) => {
               </div>
 
 
-              {/* IMAGE */}
+              {/* MEDIA */}
 
               <div className="flex flex-col gap-3">
-
                 <div>
                   <label className="text-sm font-bold text-[#0f172a]">
-                    Photo justificative
+                    Photos et vidéo justificatives
                   </label>
-
                   <p className="mt-1 text-xs text-slate-400">
-                    Ajoutez une image pour mieux illustrer le problème.
+                    Ajoutez au moins une photo, jusqu’à deux photos et une
+                    vidéo. Chaque fichier peut peser jusqu’à 50 Mo.
                   </p>
                 </div>
+                <div className="space-y-4 rounded-2xl border border-dashed border-green-300 bg-green-50/50 p-4">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-green-200 bg-white px-4 py-3 text-sm font-bold text-green-900 transition duration-200 hover:-translate-y-0.5 hover:border-green-500 hover:bg-green-50 hover:shadow-md">
+                      <ImagePlus size={18} />
+                      Choisir des photos ({photos.length}/2)
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        multiple
+                        className="sr-only"
+                        disabled={isSubmitting}
+                        onChange={(event) => {
+                          addPhotos(Array.from(event.currentTarget.files ?? []));
+                          event.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
+                    <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-green-200 bg-white px-4 py-3 text-sm font-bold text-green-900 transition duration-200 hover:-translate-y-0.5 hover:border-green-500 hover:bg-green-50 hover:shadow-md md:hidden">
+                      <Camera size={18} />
+                      Prendre une photo
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="sr-only"
+                        disabled={isSubmitting || photos.length >= 2}
+                        onChange={(event) => {
+                          addPhotos(
+                            Array.from(event.currentTarget.files ?? []),
+                          );
+                          event.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
+                    <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-green-200 bg-white px-4 py-3 text-sm font-bold text-green-900 transition duration-200 hover:-translate-y-0.5 hover:border-green-500 hover:bg-green-50 hover:shadow-md">
+                      <Video size={18} />
+                      {video ? "Remplacer la vidéo" : "Choisir une vidéo"}
+                      <input
+                        type="file"
+                        accept="video/mp4,video/quicktime,video/webm"
+                        className="sr-only"
+                        disabled={isSubmitting}
+                        onChange={(event) => {
+                          setVideoFile(event.currentTarget.files?.[0]);
+                          event.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
+                    <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-xl border border-green-200 bg-white px-4 py-3 text-sm font-bold text-green-900 transition duration-200 hover:-translate-y-0.5 hover:border-green-500 hover:bg-green-50 hover:shadow-md md:hidden">
+                      <Camera size={18} />
+                      Filmer une vidéo
+                      <input
+                        type="file"
+                        accept="video/*"
+                        capture="environment"
+                        className="sr-only"
+                        disabled={isSubmitting}
+                        onChange={(event) => {
+                          setVideoFile(event.currentTarget.files?.[0]);
+                          event.currentTarget.value = "";
+                        }}
+                      />
+                    </label>
+                  </div>
 
-                <div className="rounded-2xl border border-dashed border-green-300 bg-green-50/50 p-4 transition-all duration-300 hover:border-green-500 hover:bg-green-50">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {[0, 1].map((index) => {
+                      const photo = photos[index];
+                      return (
+                        <div
+                          key={`photo-slot-${index}`}
+                          className="group relative aspect-[4/3] rounded-xl transition duration-300 hover:z-10 hover:scale-[1.04] hover:shadow-xl"
+                        >
+                          {photo ? (
+                            <>
+                              <img
+                                src={photo.url}
+                                alt={`Aperçu de la photo ${index + 1}`}
+                                className="h-full w-full rounded-xl border border-green-200 bg-white object-cover"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  releasePreview(photo.url);
+                                  setPhotos((current) =>
+                                    current.filter(
+                                      (_, photoIndex) => photoIndex !== index,
+                                    ),
+                                  );
+                                  setMediaError("");
+                                  setShowSuccess(false);
+                                }}
+                                aria-label={`Supprimer la photo ${index + 1}`}
+                                className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/75 text-white transition hover:bg-red-600"
+                              >
+                                <X size={16} />
+                              </button>
+                              <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-slate-800 shadow">
+                                Photo {index + 1}
+                              </span>
+                            </>
+                          ) : (
+                            <div className="flex h-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-green-200 bg-white/70 text-center text-xs font-semibold text-slate-400">
+                              <ImagePlus size={20} />
+                              Photo {index + 1}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
 
-                  <Input
-                    placeHolder="Sélectionner une image"
-                    type="file"
-                    label="image"
-                    {...register("image")}
-                    error={formState.errors.image?.message}
-                  />
+                    <div className="group relative aspect-[4/3] rounded-xl transition duration-300 hover:z-10 hover:scale-[1.04] hover:shadow-xl">
+                      {video ? (
+                        <>
+                          <video
+                            src={video.url}
+                            controls
+                            playsInline
+                            className="h-full w-full rounded-xl border border-green-200 bg-slate-950 object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              releasePreview(video.url);
+                              setVideo(undefined);
+                              setMediaError("");
+                              setShowSuccess(false);
+                            }}
+                            aria-label="Supprimer la vidéo"
+                            className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/75 text-white transition hover:bg-red-600"
+                          >
+                            <X size={16} />
+                          </button>
+                          <span className="absolute bottom-2 left-2 max-w-[80%] truncate rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-bold text-slate-800 shadow">
+                            {video.file.name}
+                          </span>
+                        </>
+                      ) : (
+                        <div className="flex h-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-green-200 bg-white/70 text-center text-xs font-semibold text-slate-400">
+                          <Video size={20} />
+                          Vidéo facultative
+                        </div>
+                      )}
+                    </div>
+                  </div>
 
+                  {isMobileViewport && (
+                    <p className="text-xs text-slate-500">
+                      Sur mobile, les boutons de capture ouvrent l’appareil
+                      photo ou la caméra vidéo de votre navigateur.
+                    </p>
+                  )}
+                  {mediaError && (
+                    <p role="alert" className="text-xs font-medium text-red-600">
+                      {mediaError}
+                    </p>
+                  )}
                 </div>
-
               </div>
 
 
@@ -447,10 +698,11 @@ const Onsubmit = async (data: TypeSigna) => {
 
                 <button
                   type="submit"
-                  className="group btn h-14 w-full rounded-xl border-none bg-[#15803d] text-sm font-bold text-white shadow-lg shadow-green-800/15 transition-all duration-300 hover:-translate-y-1 hover:bg-[#166534] hover:shadow-xl active:translate-y-0"
+                  disabled={isSubmitting}
+                  className="group btn h-14 w-full rounded-xl border-none bg-[#15803d] text-sm font-bold text-white shadow-lg shadow-green-800/15 transition-all duration-300 hover:-translate-y-1 hover:bg-[#166534] hover:shadow-xl active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
                 >
 
-                  <span>Envoyer mon signalement</span>
+                  <span>{isSubmitting ? "Envoi en cours…" : "Envoyer mon signalement"}</span>
 
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -468,6 +720,22 @@ const Onsubmit = async (data: TypeSigna) => {
                   </svg>
 
                 </button>
+                {showSuccess && (
+                  <p
+                    role="status"
+                    className="mt-4 rounded-xl border border-green-200 bg-green-50 p-3 text-center text-sm font-semibold text-green-800"
+                  >
+                    Votre signalement a bien été envoyé.
+                  </p>
+                )}
+                {submissionError && (
+                  <p
+                    role="alert"
+                    className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-center text-sm font-semibold text-red-700"
+                  >
+                    {submissionError}
+                  </p>
+                )}
 
                 <p className="mt-4 text-center text-[11px] leading-5 text-slate-400">
                   Votre contribution aide à améliorer les services

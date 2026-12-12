@@ -5,6 +5,8 @@ export interface UseType{
         email: string,
         tel: string,
         role: string,
+        communeId?: string,
+        commune?: string | { id?: string },
         profil_picture: string,
         otpTpken: string,
         cree_le: string,

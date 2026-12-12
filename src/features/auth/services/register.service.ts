@@ -2,7 +2,7 @@ import type { RegisterType } from "../schemas/register.schema"
 
 const RegisterApi = async (data: RegisterType): Promise<RegisterType> => {
 
-    const res = await fetch('http://localhost:5500/api/v1/auth', {
+    const res = await fetch('https://allo-marie.onrender.com/api/v1/auth', {
         method: "POST",
         body: JSON.stringify(data),
         credentials: "include",
@@ -12,9 +12,12 @@ const RegisterApi = async (data: RegisterType): Promise<RegisterType> => {
     })
 
     const ApiRegister = await res.json()
-    console.log(ApiRegister)
 
-    return  ApiRegister
+    if (!res.ok) {
+        throw new Error(ApiRegister.message || "Impossible de créer votre compte.")
+    }
+
+    return ApiRegister
 
 }
 

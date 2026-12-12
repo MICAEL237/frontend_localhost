@@ -73,3 +73,27 @@ export default defineConfig([
 ])
 
 ```
+
+## Pagination des listes
+
+Les listes paginées utilisent les paramètres de requête `page` (à partir de
+`1`) et `limit` (20 par défaut, maximum 100). Le serveur renvoie les résultats
+dans la propriété propre à la ressource et les métadonnées suivantes :
+
+```json
+{
+  "pagination": {
+    "page": 1,
+    "limit": 20,
+    "total": 42,
+    "totalPages": 3
+  }
+}
+```
+
+Les listes visibles proposent des contrôles précédent/suivant qui demandent
+la page sélectionnée. Les options de communes et de catégories chargent
+automatiquement toutes leurs pages pour alimenter les formulaires et les
+filtres. Les réponses d’administration peuvent contenir des métadonnées
+distinctes par liste (`pagination.user` et `pagination.agent`). Les routes de
+détail et les routes de comptage ne prennent pas de paramètres de pagination.

@@ -1,26 +1,19 @@
 
-const ApiCreateSign = async (data: FormData) =>{
+const ApiCreateSign = async (data: FormData): Promise<Response> => {
+  const response = await fetch("https://allo-marie.onrender.com/api/v1/sign", {
+    method: "POST",
+    credentials: "include",
+    body: data,
+  });
 
-    try {
-        const ApiCreateSignRoute = await fetch("http://localhost:5500/api/v1/sign", {
-        method:"POST",
-        credentials:"include",
-        body: data,
+  const result = await response.json().catch(() => undefined);
+  if (!response.ok || result?.success === false) {
+    throw new Error(
+      result?.message || "La création du signalement a échoué.",
+    );
+  }
 
-        // headers:{
-            
-        // }
-    })
-    const res = await ApiCreateSignRoute.json()
-    if(res.success === false) return false
+  return response;
+};
 
-    return ApiCreateSignRoute
-    } catch (error) {
-        console.log("la creation du signalement a echouer", error)
-        
-    }
-
-
-}
-
-export default ApiCreateSign
+export default ApiCreateSign;

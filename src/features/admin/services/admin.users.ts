@@ -1,8 +1,12 @@
 import GeneralApi from "../../../services/refresh.token"
+import { DEFAULT_PAGE_SIZE, paginationQuery } from "../../../services/pagination";
 
-const UserApi = async () => {
+const UserApi = async (
+    page = 1,
+    limit = DEFAULT_PAGE_SIZE,
+) => {
 
-    // const Api = await fetch("http://localhost:5500/api/v1/admin", { 
+    // const Api = await fetch("https://allo-marie.onrender.com/api/v1/admin", { 
     //     method: "GET",
     //     credentials: "include",
     //     headers: {
@@ -17,7 +21,7 @@ const UserApi = async () => {
 
     // return userApi
 
-   return GeneralApi("admin",{
+   return GeneralApi(`admin${paginationQuery(page, limit)}`,{
         method: "GET",
         credentials: "include",
         headers: {

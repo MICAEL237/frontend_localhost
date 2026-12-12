@@ -2,7 +2,7 @@ import GeneralApi from "../../../services/refresh.token"
 
 const CurrentUser =  async () =>{
 
-    // const Reponse = await fetch("http://localhost:5500/api/v1/users/me", {
+    // const Reponse = await fetch("https://allo-marie.onrender.com/api/v1/users/me", {
     //     method: "GET",
     //     credentials: "include",
     //     headers:{

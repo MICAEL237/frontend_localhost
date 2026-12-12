@@ -7,7 +7,13 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  server: {
+    proxy: {
+      '/api': {
+        target: 'https://allo-marie.onrender.com',
+        changeOrigin: true,
+        secure: true,
+      },
+    },
+  },
 })
-
-
-

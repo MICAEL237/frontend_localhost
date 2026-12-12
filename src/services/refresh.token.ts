@@ -1,57 +1,53 @@
-import { useNavigate } from "react-router";
+const BASE_URL = import.meta.env.VITE_API_URL;
 
-const BASE_URL = "http://localhost:5500/api/v1";
-export const RefreshToken = async () => {
-  const response = await fetch(`${BASE_URL}/users/token`, {
-    method: "POST",
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-    },
-  });
+let refreshInProgress: Promise<boolean> | null = null;
 
-  const res = await response.json();
-  const token = res.token;
-
-  if (!token) {
-    return false;
+export const RefreshToken = (): Promise<boolean> => {
+  if (refreshInProgress) {
+    return refreshInProgress;
   }
 
-  return true;
+  refreshInProgress = (async () => {
+    const response = await fetch(`${BASE_URL}/auth/refresh`, {
+      method: "POST",
+      credentials: "include",
+    });
+
+    return response.ok;
+  })().finally(() => {
+    refreshInProgress = null;
+  });
+
+  return refreshInProgress;
 };
 
 const GeneralApi = async (url: string, content: RequestInit) => {
-  const makeFunction = async () => {
-    const response = await fetch(`${BASE_URL}/${url}`, content);
+  const makeRequest = () =>
+    fetch(`${BASE_URL}/${url}`, {
+      ...content,
+      credentials: content.credentials ?? "include",
+    });
 
+  const response = await makeRequest();
+  const endpointPath = url.split("?")[0];
+  const refreshExcludedPrefixes = ["cat", "auth", "commune"];
+
+  const isRefreshExcluded = refreshExcludedPrefixes.some(
+    (prefix) =>
+      endpointPath === prefix || endpointPath.startsWith(`${prefix}/`),
+  );
+
+  if (response.status !== 401 || isRefreshExcluded) {
     return response;
-  };
-  ;
-
-   let response = await makeFunction();
-    console.log(response)
-  const debuts = ["cat", "auth", "commune"];
-
-  for (const d of debuts) {
-
-    if (response.status === 401 && !url.startsWith(d)) {
-                console.log("dedans")
-
-      const token = await RefreshToken();
-      console.log("totken", token);
-
-      if (token) {
-        const nav = useNavigate();
-        nav("/login");
-      } else {
-        response = await makeFunction();
-      }
-    }
   }
 
-  console.log("cna", response);
+  const refreshed = await RefreshToken();
 
-  return response;
+  if (!refreshed) {
+    return response;
+  }
+
+  return makeRequest();
 };
 
 export default GeneralApi;

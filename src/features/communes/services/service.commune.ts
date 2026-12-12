@@ -1,17 +1,16 @@
-const ListCommune = async ()=>{
-    const response = await fetch("http://localhost:5500/api/v1/commune", {
-        method:"GET",
-        credentials:"include",
-        headers:{
-            "Content-Type": "application/json"
-        }
-    })
+import GeneralApi from "../../../services/refresh.token";
+import { fetchAllPages, readDataArray } from "../../../services/pagination";
+import type { CommuneType } from "../types";
 
-    const res = await response.json()
-    const data = res.data
-
-    return data
-
-}
+const ListCommune = async () =>
+  fetchAllPages<CommuneType>(
+    (page, limit) =>
+      GeneralApi(`commune?page=${page}&limit=${limit}`, {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+      }),
+    readDataArray,
+    "Impossible de charger toutes les communes.",
+  );
 
 export default ListCommune

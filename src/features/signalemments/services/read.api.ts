@@ -1,8 +1,12 @@
 import GeneralApi from "../../../services/refresh.token"
+import { DEFAULT_PAGE_SIZE, paginationQuery } from "../../../services/pagination";
 
-const SignReadApi = async () => {
+const SignReadApi = async (
+    page = 1,
+    limit = DEFAULT_PAGE_SIZE,
+) => {
 
-    // const Api = await fetch("http://localhost:5500/api/v1/admin", { 
+    // const Api = await fetch("https://allo-marie.onrender.com/api/v1/admin", { 
     //     method: "GET",
     //     credentials: "include",
     //     headers: {
@@ -17,7 +21,7 @@ const SignReadApi = async () => {
 
     // return userApi
 
-   return GeneralApi("sign",{
+   return GeneralApi(`sign${paginationQuery(page, limit)}`,{
         method: "GET",
         credentials: "include",
         headers: {
@@ -25,5 +29,21 @@ const SignReadApi = async () => {
         } })
 
 }
+
+export const SignReadByCommune = (
+    communeId: string,
+    page = 1,
+    limit = DEFAULT_PAGE_SIZE,
+) =>
+    GeneralApi(
+        `sign/commune/${encodeURIComponent(communeId)}${paginationQuery(page, limit)}`,
+        {
+            method: "GET",
+            credentials: "include",
+            headers: {
+                "Content-Type": "application/json",
+            },
+        },
+    );
 
 export default SignReadApi

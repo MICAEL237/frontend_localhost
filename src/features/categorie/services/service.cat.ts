@@ -1,18 +1,16 @@
-const ListCategorie = async ()=>{
-    const response = await fetch("http://localhost:5500/api/v1/cat", {
-        method:"GET",
-        credentials:"include",
-        headers:{
-            "Content-Type": "application/json"
-        }
-    })
+import GeneralApi from "../../../services/refresh.token";
+import { fetchAllPages, readDataArray } from "../../../services/pagination";
+import type { CategrieType } from "../types/read.type";
 
-    const res = await response.json()
-    const data = res.data
-    console.log(data)
-
-    return data
-
-}
+const ListCategorie = async () =>
+  fetchAllPages<CategrieType>(
+    (page, limit) =>
+      GeneralApi(`cat?page=${page}&limit=${limit}`, {
+        method: "GET",
+        headers: { "Content-Type": "application/json" },
+      }),
+    readDataArray,
+    "Impossible de charger toutes les catégories.",
+  );
 
 export default ListCategorie

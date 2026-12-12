@@ -2,28 +2,59 @@ import { Outlet, useNavigate } from "react-router";
 import type { UseType } from "../features/auth/schemas/userType";
 import CurrentUser from "../features/auth/services/me.service";
 import { useEffect, useState } from "react";
+import { roleHomePath } from "../features/auth/services/role.home";
 
-const Protect = () => {
+type ProtectedRole = "admin" | "agent_municipale";
+
+const Protect = ({ requiredRole }: { requiredRole: ProtectedRole }) => {
   const [User, setUser] = useState<UseType>();
-  // const userstore = userStore((state) => state.setUser)
+  const [isLoading, setIsLoading] = useState(true);
+  const nav = useNavigate();
 
   useEffect(() => {
-    const Currentuser = async () => {
-      const user = await CurrentUser();
+    let active = true;
 
-      setUser(user.user);
-      // userstore(user.user)
+    const loadCurrentUser = async () => {
+      try {
+        const userApi = await CurrentUser();
+        if (!userApi.ok) {
+          nav("/Login", { replace: true });
+          return;
+        }
+        const result = await userApi.json();
+        const currentUser = result.user as UseType | undefined;
+        if (!currentUser) {
+          nav("/Login", { replace: true });
+          return;
+        }
+        if (active) {
+          setUser(currentUser);
+        }
+        if (currentUser.role !== requiredRole) {
+          nav(roleHomePath(currentUser.role), { replace: true });
+        }
+      } catch {
+        nav("/Login", { replace: true });
+      } finally {
+        if (active) setIsLoading(false);
+      }
     };
 
-    Currentuser();
-  }, []);
+    void loadCurrentUser();
+    return () => {
+      active = false;
+    };
+  }, [nav, requiredRole]);
 
-  const nav = useNavigate();
-  if (User?.role != "admin") {
-    nav("/login");
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm font-medium text-slate-500">
+        Vérification de vos accès…
+      </div>
+    );
   }
 
-  return <Outlet/>
+  return User?.role === requiredRole ? <Outlet /> : null;
 };
 
 export default Protect;
