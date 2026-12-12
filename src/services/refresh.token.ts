@@ -1,4 +1,4 @@
-const BASE_URL = import.meta.env.VITE_API_URL;
+const BASE_URL = import.meta.env.VIT_API_URL;
 
 let refreshInProgress: Promise<boolean> | null = null;
 
