@@ -11,6 +11,7 @@ import { AlertCircle, X } from "lucide-react";
 import CurrentUser from "../services/me.service";
 import { userStore } from "../../../stores/user.store";
 import { roleHomePath } from "../services/role.home";
+import { Link } from "react-router";
 
 const LoginForm = () => {
   const navigate = useNavigate();
@@ -258,6 +259,16 @@ const LoginForm = () => {
               Connexion sécurisée · Allô Mairie
             </p>
           </div>
+
+          <p className="text-center text-sm text-slate-300">
+            Pas encore de compte ?{" "}
+            <Link
+              to="/register"
+              className="font-semibold text-green-300 underline-offset-4 transition-colors hover:text-green-200 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-green-300"
+            >
+              Créer un compte
+            </Link>
+          </p>
 
           {/* Reflet décoratif */}
           <div className="absolute -bottom-20 -right-20 w-48 h-48 rounded-full bg-green-400/10 blur-[60px] pointer-events-none" />
